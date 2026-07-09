@@ -128,7 +128,7 @@ Adding “a furby” to the query rises the number of results from 2 to 5 with t
 
 ## Reflection
 
-The biggest challenge in the beginning was that the system retrieved images, but they often did not match the prompt in a meaningful way. At first, this made it feel like the code was failing, but the main issue was more complex: the embedding space was not separating the images well enough for the kind of archive I had created.The corpus turned out to be highly homogeneous. Because the collection consists of many very similar furby and long furby images, the model grouped the images very closely together in vector space. That meant the text query and the image embeddings often ended up too similar to distinguish clearly, so the retrieval results were ranked, but not always in a visually convincing way. In other words, the system was technically working, but the results were weak because of the relationship between the model and the corpus. 
+The biggest challenge in the beginning was fixing the image retrieval. The system returned images for queries, but the results often looked wrong or inconsistent; this felt like a model failure, but the root causes were implementation bugs and a highly homogeneous corpus that amplified small errors. The primary issue was a text-embedding bug: the processor was called with dynamic padding (padding=True) instead of the fixed-length padding the model was trained with, which systematically shifted text vectors and degraded retrieval quality. A secondary bookkeeping bug decoupled filenames from images by building the image list and the filename list in separate directory passes, which corrupted the reported rankings and documentation even when the visual matches themselves were correct, complecating the evaluation.  
 
 Query: a cow on the grass
 
@@ -139,7 +139,7 @@ Results of the old code. Cosine similarity between -0.007 and -0.034
   <img src="images/reflection1_3.jpg" alt="Result 3">
 </div>
 
-It was fixed by improving the corpus and retrieval setup, including cleaning the image set, removing duplicates, and using more specific prompts so the model could distinguish the results better. 
+Together these faults produced the impression that the model couldn't understand, what a furby is, yet most of the problem was upstream or in indexing rather than in SigLIP's visual understanding. Because the archive contains many visually similar furby and long-furby images, embeddings naturally cluster tightly and the retrieval ranking is sensitive to small perturbations; the padding bug moved queries into a slightly different region of embedding space, and any filename misalignment then made correct visual matches look incorrect in the logs and exported reports. Fixing the padding to use the model’s expected fixed length and unifying image+filename loading in a single ordered pass resolved the core issues. 
 
 Results of the new code. Same query. Cosine similarity between 0.049 and 0.048
 <div class="results-grid">
